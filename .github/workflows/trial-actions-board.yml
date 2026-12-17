@@ -1,0 +1,34 @@
+# #543 の試し。Actions の中から、App のトークンで起票とボードの書き込みをする（status-transition などの PROJECTS_TOKEN の代わり）
+name: trial-actions-board
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  board:
+    runs-on: ubuntu-latest
+    steps:
+      - id: app-token
+        uses: actions/create-github-app-token@v2
+        with:
+          app-id: ${{ vars.AGT_APP_ID }}
+          private-key: ${{ secrets.AGT_PRIVATE_KEY }}
+          owner: wakina-arc
+          repositories: public-trial,private-trial
+      - uses: actions/checkout@v4
+        with:
+          repository: wakina-arc/private-trial
+          token: ${{ steps.app-token.outputs.token }}
+          path: kit
+      - name: file-issue.sh と status.sh（試しのボード）
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          PROJECT_OWNER: wakina-arc
+          PROJECT_TITLE: trial-board
+          PYTHONDONTWRITEBYTECODE: "1"
+        run: |
+          printf '## 背景\n\nActions の中から、App のトークンで起票とボードの書き込みを試す。\n\n## Ready昇格条件\n\n- 試し\n' > body.md
+          out=$(kit/scripts/file-issue.sh -t "trial: Actions からの起票" -F body.md -s backlog -R wakina-arc/private-trial 2>&1); echo "$out"
+          n=$(printf '%s\n' "$out" | grep -oE 'issues/[0-9]+' | head -1 | cut -d/ -f2)
+          kit/scripts/status.sh "$n" ready wakina-arc/private-trial
+          python3 kit/scripts/board-query.py --owner wakina-arc --title trial-board \
+            | python3 -c 'import json,sys; d=json.load(sys.stdin); print([(i["content"]["number"], i["status"], i.get("seq")) for i in d["items"]])'
