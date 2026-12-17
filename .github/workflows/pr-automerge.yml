@@ -1,0 +1,39 @@
+# #543 の試し。本番の pr-automerge.yml の PROJECTS_TOKEN を、App のトークンに置き換えた形
+name: pr-automerge
+on:
+  pull_request_review:
+    types: [submitted]
+permissions:
+  contents: read
+concurrency:
+  group: pr-automerge-${{ github.event.pull_request.number }}
+  cancel-in-progress: false
+jobs:
+  automerge:
+    name: Merge on human approval
+    runs-on: ubuntu-latest
+    if: github.event.action == 'submitted' && github.event.review.state == 'approved'
+    steps:
+      - id: app-token
+        uses: actions/create-github-app-token@v2
+        with:
+          app-id: ${{ vars.AGT_APP_ID }}
+          private-key: ${{ secrets.AGT_PRIVATE_KEY }}
+          owner: wakina-arc
+          repositories: public-trial,private-trial
+      - name: classic PAT の判定（App のトークンでどう返るかを記録するだけ）
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+        run: gh api user -i 2>&1 | grep -iE '^(HTTP/|x-oauth-scopes)' || true
+      - uses: actions/checkout@v4
+        with:
+          repository: wakina-arc/private-trial
+          token: ${{ steps.app-token.outputs.token }}
+          path: kit
+      - name: automerge-from-review.sh
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          PR: ${{ github.event.pull_request.number }}
+          APPROVER: ${{ github.event.review.user.login }}
+          REPO: ${{ github.repository }}
+        run: kit/scripts/automerge-from-review.sh "$PR" "$APPROVER" "$REPO"
