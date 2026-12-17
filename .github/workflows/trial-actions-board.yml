@@ -1,6 +1,8 @@
 # #543 の試し。Actions の中から、App のトークンで起票とボードの書き込みをする（status-transition などの PROJECTS_TOKEN の代わり）
 name: trial-actions-board
-on: workflow_dispatch
+on:
+  push:
+    branches: [trial/actions-board]
 permissions:
   contents: read
 jobs:
